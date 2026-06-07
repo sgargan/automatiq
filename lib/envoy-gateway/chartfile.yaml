@@ -1,0 +1,8 @@
+# OCI charts cannot be vendored via `tk tool charts vendor` (requires a repo registry).
+# This file documents the chart source; vendoring is done by `task gateway:vendor`
+# which runs: helm pull oci://docker.io/envoyproxy/gateway-helm --version v1.4.1 --untar --untardir charts
+version: 1
+directory: charts
+requires:
+  - chart: oci://docker.io/envoyproxy/gateway-helm
+    version: v1.4.1

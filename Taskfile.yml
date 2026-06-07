@@ -1,0 +1,162 @@
+version: '3'
+
+vars:
+  CLUSTER_NAME: home-automation
+  NAMESPACE: home-automation
+  GW_NAMESPACE: envoy-gateway-system
+  KUBECONFIG_PATH:
+    sh: echo "${KUBECONFIG:-$HOME/.kube/config}"
+
+tasks:
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list
+
+  # ── Cluster lifecycle ──────────────────────────────────────────────────────
+
+  cluster:create:
+    desc: Create the kind cluster with host port mappings
+    cmds:
+      - kind create cluster --name {{.CLUSTER_NAME}} --config kind-config.yaml
+      - echo "Cluster ready. kubectl context set to kind-{{.CLUSTER_NAME}}"
+    status:
+      - kind get clusters | grep -q {{.CLUSTER_NAME}}
+
+  cluster:delete:
+    desc: Delete the kind cluster (destructive — removes all data)
+    prompt: "This will destroy the '{{.CLUSTER_NAME}}' cluster and all its data. Continue?"
+    cmds:
+      - kind delete cluster --name {{.CLUSTER_NAME}}
+
+  cluster:status:
+    desc: Show cluster nodes and running pods
+    cmds:
+      - kubectl get nodes
+      - kubectl get pods -A
+
+  # ── Prerequisites ──────────────────────────────────────────────────────────
+
+  deps:check:
+    desc: Verify required tools are installed
+    cmds:
+      - |
+        for tool in kind kubectl helm tk jb; do
+          if ! command -v $tool &>/dev/null; then
+            echo "MISSING: $tool"
+            exit 1
+          else
+            echo "OK: $tool ($($tool version 2>/dev/null | head -1 || $tool --version 2>/dev/null | head -1))"
+          fi
+        done
+
+  deps:install:macos:
+    desc: Install required tools via Homebrew (macOS)
+    cmds:
+      - brew install kind kubectl helm
+      - brew install grafana/grafana/tanka
+      - brew install jsonnet-bundler
+      - echo "All tools installed"
+
+  # ── Tanka / Jsonnet ────────────────────────────────────────────────────────
+
+  vendor:
+    desc: Install all dependencies — jsonnet libs (jb) and Helm charts
+    cmds:
+      - jb install
+      - task: gateway:vendor
+    sources:
+      - jsonnetfile.json
+    generates:
+      - vendor/**
+
+  show:
+    desc: Render manifests without applying (dry run preview)
+    cmds:
+      - tk show environments/default
+
+  diff:
+    desc: Show diff between rendered manifests and cluster state
+    cmds:
+      - tk diff environments/default
+
+  apply:
+    desc: Apply all manifests to the cluster via Tanka
+    cmds:
+      - tk apply --apply-strategy=server environments/default
+
+  fix-ownership:
+    desc: Force-apply to transfer field ownership to Tanka, resolving SSA conflicts
+    cmds:
+      - tk show --dangerous-allow-redirect environments/default | kubectl apply --force-conflicts --server-side --field-manager=tanka -f -
+
+  # ── Gateway ────────────────────────────────────────────────────────────────
+
+  gateway:vendor:
+    desc: Pull the Envoy Gateway Helm chart into lib/envoy-gateway/charts/
+    dir: lib/envoy-gateway
+    cmds:
+      - |
+        helm pull oci://docker.io/envoyproxy/gateway-helm \
+          --version v1.4.1 \
+          --untar \
+          --untardir charts
+    sources:
+      - chartfile.yaml
+    generates:
+      - charts/**
+
+  gateway:forward:
+    desc: "Forward localhost:8080 → Envoy Gateway (macOS stopgap until running on Linux)"
+    cmds:
+      - kubectl port-forward -n ingress $(kubectl get svc -n ingress -l gateway.envoyproxy.io/owning-gateway-name=eg -o name | head -1) 8080:80
+
+  bootstrap:
+    desc: "Full bootstrap: create cluster → vendor deps + chart → apply stack"
+    cmds:
+      - task: cluster:create
+      - task: vendor
+      - task: apply
+      - task: info
+
+  # ── Utilities ──────────────────────────────────────────────────────────────
+  vm:set-token:
+    desc: "Update the HA Prometheus token secret (run after HA first-run)"
+    vars:
+      TOKEN: '{{.TOKEN}}'
+    cmds:
+      - |
+        kubectl create secret generic ha-prometheus-token \
+          --from-literal=token={{.TOKEN}} \
+          -n {{.NAMESPACE}} \
+          --dry-run=client -o yaml | kubectl apply -f -
+        kubectl rollout restart deployment/victoriametrics -n {{.NAMESPACE}}
+
+  info:
+    desc: Print access URLs and intercommunication endpoints
+    cmds:
+      - |
+        echo ""
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "  Home Automation Stack — Access URLs"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        echo "  Ingress (Envoy Gateway) ── add to /etc/hosts → 127.0.0.1"
+        echo "  n8n UI            : http://n8n.local:8080"
+        echo "  Home Assistant    : http://homeassistant.local:8080"
+        echo "  VictoriaMetrics   : http://vmui.local:8080"
+        echo ""
+        echo "  Direct (NodePort, bypasses gateway)"
+        echo "  n8n               : http://localhost:5678"
+        echo "  Home Assistant    : http://localhost:8123"
+        echo "  VictoriaMetrics   : http://localhost:8428"
+        echo ""
+        echo "  ─── Cluster-internal intercommunication ───────────"
+        echo "  n8n → HA  : http://homeassistant.{{.NAMESPACE}}.svc.cluster.local:8123"
+        echo "  HA  → n8n : http://n8n.{{.NAMESPACE}}.svc.cluster.local:5678/webhook/<id>"
+        echo "  VM scrapes: n8n:5678/metrics, homeassistant:8123/api/prometheus"
+        echo ""
+        echo "  ─── After HA first-run ─────────────────────────────"
+        echo "  Set HA Prometheus token:"
+        echo "  task vm:set-token TOKEN=<your-long-lived-token>"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
