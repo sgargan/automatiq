@@ -19,7 +19,11 @@ local ns = import '../common/namespace.libsonnet';
     // Deploys the Envoy Gateway controller and CRDs via the vendored Helm chart.
     install: helm.template('eg', './charts/gateway-helm', {
       namespace: namespace,
-      values: {},
+      values: {
+        topologyInjector: {
+          enabled: false,
+        },
+      },
     }),
 
     gatewayClass: {

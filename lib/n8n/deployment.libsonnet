@@ -37,7 +37,7 @@ local volumeMount = k.core.v1.volumeMount;
                       volumeMount.new(dataVolumeName, '/home/node/.n8n'),
                     ])
                     + container.resources.withRequests({ cpu: '100m', memory: '256Mi' })
-                    + container.resources.withLimits({ cpu: '500m', memory: '512Mi' }),
+                    + container.resources.withLimits({ cpu: '500m', memory: '768Mi' }),
                   ],
                 )
                 + deployment.metadata.withNamespace(n8n.namespace)

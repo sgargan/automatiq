@@ -13,6 +13,7 @@
         parentRefs: [{ name: 'eg', namespace: cfg.gateway.namespace }],
         hostnames: [
           '%(name)s.local' % config,
+          '%(name)s.home' % config,
           cfg.serviceFqdn(config),
         ],
         rules: [{

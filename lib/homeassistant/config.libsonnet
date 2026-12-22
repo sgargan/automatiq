@@ -35,6 +35,7 @@ local configMap = k.core.v1.configMap;
             # Expose metrics at /api/prometheus for VictoriaMetrics to scrape.
             # Requires a long-lived access token — see lib/victoriametrics/config.libsonnet.
             prometheus:
+              requires_auth: false
 
             logger:
               default: warning

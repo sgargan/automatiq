@@ -100,6 +100,7 @@ verbs:
 apiGroups:
 - gateway.envoyproxy.io
 resources:
+- envoyproxies/status
 - envoypatchpolicies/status
 - clienttrafficpolicies/status
 - backendtrafficpolicies/status
@@ -115,6 +116,7 @@ apiGroups:
 - gateway.networking.k8s.io
 resources:
 - gateways
+- listenersets
 - grpcroutes
 - httproutes
 - referencegrants
@@ -133,6 +135,7 @@ apiGroups:
 - gateway.networking.k8s.io
 resources:
 - gateways/status
+- listenersets/status
 - grpcroutes/status
 - httproutes/status
 - tcproutes/status
@@ -141,6 +144,12 @@ resources:
 - backendtlspolicies/status
 verbs:
 - update
+{{- end }}
+
+{{- define "eg.rbac.namespaced.gateway.networking.experimental" -}}
+{{- end }}
+
+{{- define "eg.rbac.namespaced.gateway.networking.experimental.status" -}}
 {{- end }}
 
 {{/*
@@ -203,9 +212,11 @@ verbs:
   verbs:
   - create
   - get
+  - list
   - delete
   - deletecollection
   - patch
+  - watch
 - apiGroups:
   - apps
   resources:
@@ -214,21 +225,65 @@ verbs:
   verbs:
   - create
   - get
+  - list
   - delete
   - deletecollection
   - patch
+  - watch
 - apiGroups:
   - autoscaling
-  - policy
   resources:
   - horizontalpodautoscalers
+  verbs:
+  - create
+  - get
+  - list
+  - delete
+  - deletecollection
+  - patch
+  - watch
+- apiGroups:
+  - policy
+  resources:
   - poddisruptionbudgets
   verbs:
   - create
   - get
+  - list
   - delete
   - deletecollection
   - patch
+  - watch
+- apiGroups:
+  - certificates.k8s.io
+  resources:
+  - clustertrustbundles
+  verbs:
+  - list
+  - get
+  - watch
+{{- end }}
+
+{{- define "eg.rbac.controllernamespace.secrets.read" -}}
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+  - watch
+{{- end }}
+
+{{- define "eg.rbac.controllernamespace.endpointslices.read" -}}
+- apiGroups:
+  - discovery.k8s.io
+  resources:
+  - endpointslices
+  verbs:
+  - get
+  - list
+  - watch
 {{- end }}
 
 {{- define "eg.rbac.infra.tokenreview" -}}
