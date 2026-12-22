@@ -17,6 +17,8 @@
     gateway: {
         namespace: 'ingress',
         port: 80,
+        tlsPort: 443,
+        certSecretName: 'wildcard-local-tls',
     },
     vm: {
         name: 'victoriametrics',
@@ -38,6 +40,11 @@
         namespace: 'o11y',
         port: 3000,
         image: 'grafana/grafana:latest',
+    },
+    certManager: {
+        namespace: 'cert-manager',
+        issuerName: 'ca-issuer',
+        caSecretName: 'ca-key-pair',
     },
     serviceFqdn(module):: '%s.%s.svc.cluster.local' % [module.name, module.namespace],
     serviceUrl(module):: '%s:%d' % [self.serviceFqdn(module), module.port],

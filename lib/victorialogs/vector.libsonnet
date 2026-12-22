@@ -55,7 +55,15 @@ local volumeMount = k.core.v1.volumeMount;
                       [transforms.clean]
                       type = "remap"
                       inputs = ["kubernetes_logs"]
-                      source = '.message = strip_ansi_escape_codes(string(.message) ?? "")'
+                      source = '''
+                        parsed, err = parse_json(.message)
+                        if err == null {
+                          .message = string(parsed.message) ?? string(parsed.msg) ?? string(parsed.log) ?? .message
+                          .structured = parsed
+                        }
+                        .message = strip_ansi_escape_codes(string(.message) ?? "")
+                        ._msg = .message
+                      '''
 
                       [sinks.victorialogs]
                       type = "loki"

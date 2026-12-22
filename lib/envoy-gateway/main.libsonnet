@@ -51,6 +51,29 @@ local ns = import '../common/namespace.libsonnet';
         namespace: namespace,
       },
       spec: {
+        telemetry: {
+          accessLog: {
+            settings: [{
+              format: {
+                type: 'JSON',
+                json: {
+                  start_time: '%START_TIME%',
+                  method: '%REQ(:METHOD)%',
+                  path: '%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%',
+                  status: '%RESPONSE_CODE%',
+                  duration_ms: '%DURATION%',
+                  upstream: '%UPSTREAM_HOST%',
+                  user_agent: '%REQ(USER-AGENT)%',
+                  request_id: '%REQ(X-REQUEST-ID)%',
+                },
+              },
+              sinks: [{
+                type: 'File',
+                file: { path: '/dev/stdout' },
+              }],
+            }],
+          },
+        },
         provider: {
           type: 'Kubernetes',
           kubernetes: {
@@ -66,6 +89,12 @@ local ns = import '../common/namespace.libsonnet';
                         port: gateway.port,
                         targetPort: 10000 + gateway.port,
                         nodePort: 30000 + gateway.port,
+                      },
+                      {
+                        name: 'https',
+                        port: gateway.tlsPort,
+                        targetPort: 10000 + gateway.tlsPort,
+                        nodePort: 30000 + gateway.tlsPort,
                       },
                     ],
                   },
@@ -92,6 +121,19 @@ local ns = import '../common/namespace.libsonnet';
             protocol: 'HTTP',
             port: 80,
             allowedRoutes: { namespaces: { from: 'All' } },
+          },
+          {
+            name: 'https',
+            protocol: 'HTTPS',
+            port: 443,
+            allowedRoutes: { namespaces: { from: 'All' } },
+            tls: {
+              mode: 'Terminate',
+              certificateRefs: [{
+                name: gateway.certSecretName,
+                namespace: namespace,
+              }],
+            },
           },
         ],
       },

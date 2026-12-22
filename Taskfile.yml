@@ -65,6 +65,7 @@ tasks:
     cmds:
       - jb install
       - task: gateway:vendor
+      - task: cert-manager:vendor
     sources:
       - jsonnetfile.json
     generates:
@@ -83,7 +84,7 @@ tasks:
   apply:
     desc: Apply all manifests to the cluster via Tanka
     cmds:
-      - tk apply --apply-strategy=server environments/default
+      - tk show --dangerous-allow-redirect environments/default | kubectl apply --force-conflicts --server-side --field-manager=tanka -f -
 
   fix-ownership:
     desc: Force-apply to transfer field ownership to Tanka, resolving SSA conflicts
@@ -103,6 +104,19 @@ tasks:
           --untardir charts
     sources:
       - chartfile.yaml
+    generates:
+      - charts/**
+
+  cert-manager:vendor:
+    desc: Pull the cert-manager Helm chart into lib/cert-manager/charts/
+    dir: lib/cert-manager
+    cmds:
+      - |
+        helm pull cert-manager \
+          --repo https://charts.jetstack.io \
+          --version v1.17.2 \
+          --untar \
+          --untardir charts
     generates:
       - charts/**
 

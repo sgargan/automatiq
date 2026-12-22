@@ -6,7 +6,11 @@
       "WebFetch(domain:www.home-assistant.io)",
       "WebFetch(domain:docs.victoriametrics.com)",
       "Bash(kubectl get crd *)",
-      "Bash(kubectl get *)"
+      "Bash(kubectl get *)",
+      "Bash(kubectl logs *)",
+      "WebFetch(domain:hub.docker.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:docs.ladybugdb.com)"
     ]
   }
 }
