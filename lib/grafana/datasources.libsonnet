@@ -9,14 +9,14 @@ local configMap = k.core.v1.configMap;
                             datasources: [
                               {
                                 name: 'VictoriaMetrics',
-                                type: 'prometheus',
+                                type: 'victoriametrics-metrics-datasource',
                                 url: 'http://' + config.serviceUrl(config.vm),
                                 isDefault: true,
                                 access: 'proxy',
                               },
                               {
                                 name: 'VictoriaLogs',
-                                type: 'loki',
+                                type: 'victoriametrics-logs-datasource',
                                 url: 'http://' + config.serviceUrl(config.vl),
                                 access: 'proxy',
                               },
